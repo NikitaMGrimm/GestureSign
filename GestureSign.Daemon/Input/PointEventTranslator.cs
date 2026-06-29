@@ -119,7 +119,33 @@ namespace GestureSign.Daemon.Input
         {
             if ((e.SourceDevice & Devices.TouchDevice) != 0)
             {
-                TranslateTouchDeviceEvent(e);
+                var activeRawData = e.RawData.Where(IsActiveTouchContact).ToList();
+                int activeCount = activeRawData.Count;
+
+                if (activeCount == _lastPointsCount)
+                {
+                    if (activeCount == 0)
+                    {
+                        OnPointUp(new InputPointsEventArgs(e.RawData, e.SourceDevice, e.DeviceHandle));
+                        return;
+                    }
+                    OnPointMove(new InputPointsEventArgs(activeRawData, e.SourceDevice, e.DeviceHandle));
+                }
+                else if (activeCount > _lastPointsCount)
+                {
+                    if (PointCapture.Instance.InputPoints.Any(p => p.Count > 10))
+                    {
+                        OnPointMove(new InputPointsEventArgs(activeRawData, e.SourceDevice, e.DeviceHandle));
+                        return;
+                    }
+                    _lastPointsCount = activeCount;
+                    OnPointDown(new InputPointsEventArgs(activeRawData, e.SourceDevice, e.DeviceHandle));
+                }
+                else
+                {
+                    OnPointUp(new InputPointsEventArgs(e.RawData, e.SourceDevice, e.DeviceHandle));
+                    _lastPointsCount = activeCount;
+                }
             }
             else if (e.SourceDevice == Devices.Pen)
             {
